@@ -2552,7 +2552,7 @@ canvas { display: block; width: 100%; height: 100%; }
     <header class="st-brand">
       <h1 class="st-title"><span>Manhattan 1:1</span><span>Web-Swing</span></h1>
       <p class="st-sub">실제 크기의 맨해튼 위를 거미줄로 날아다니세요.</p>
-      <span id="game-version" class="st-ver">v37 · 웹 벽달리기 · 백플립</span>
+      <span id="game-version" class="st-ver">v39 · 웹 벽달리기 · 백플립</span>
     </header>
 
     <nav class="st-menu" aria-label="메인 메뉴">
@@ -2768,7 +2768,6 @@ canvas { display: block; width: 100%; height: 100%; }
     </div>
     <div class="settings-section">
       <span class="settings-label">🎬 리얼리스틱 그래픽 (RGS · 품질 '리얼리스틱'에서 동작)</span>
-      <button class="assist-toggle-btn" id="rgs-bodycam">바디캠 필터: ON</button>
       <button class="assist-toggle-btn" id="rgs-ssao" style="margin-top:6px;">SSAO: ON</button>
       <span class="settings-label" style="margin:10px 0 2px;">노출 보정 <span id="rgs-exp-val">1.30</span></span>
       <input type="range" id="rgs-exp" min="0.5" max="2.5" step="0.05" value="1.3" style="width:100%;touch-action:none;">
@@ -3329,7 +3328,7 @@ function nmHash(a, b) { const v = Math.sin(a * 12.9898 + b * 78.233) * 43758.545
 // ===== v21: 실제 씬 기반 창문 반사 (SSR 프리패스 + 실제 건물 높이맵 DataTexture) =====
 const WX = {
   oc: 0, rain: 0, wet: 0, acc: 0, init: false, bk: null, err: 0,
-  dummy: null, cap: { on: true, rt: null, w: 0, h: 0, scale: 0.5, v2: null },
+  dummy: null, cap: { on: false, rt: null, w: 0, h: 0, scale: 0.5, v2: null },
   U: {
     uWxSun: { value: new THREE.Vector3(0, 1, 0) }, uWxSunCol: { value: new THREE.Vector3(1, 0.95, 0.85) },
     uWxTop: { value: new THREE.Vector3(0.12, 0.44, 0.79) }, uWxHor: { value: new THREE.Vector3(0.6, 0.8, 0.95) },
@@ -3429,8 +3428,8 @@ function wxUpdate(dt) {
         if (scene.fog) { U.uWxHor.value.set(scene.fog.color.r, scene.fog.color.g, scene.fog.color.b); U.uWxFogD.value = scene.fog.density || 0.0003; }
       }
       const mob = typeof GFX_MOBILE !== 'undefined' && GFX_MOBILE, low = typeof GFX !== 'undefined' && GFX && GFX.quality === 'low';
-      WX.cap.on = !low && !WX.err; WX.cap.scale = mob ? 0.4 : 0.5;
-      U.uWxSsrSteps.value = (low || !WX.cap.on) ? 0 : (mob ? 14 : 24); U.uWxSsrGrow.value = mob ? 1.3 : 1.2;
+      WX.cap.on = false; WX.cap.scale = mob ? 0.4 : 0.5;   // [v39] 창문 SSR 프리패스(장면 한 번 더 렌더) 제거 → 창문 반사는 건물 높이맵 폴백만 사용
+      U.uWxSsrSteps.value = 0; U.uWxSsrGrow.value = mob ? 1.3 : 1.2;
       U.uWxHfSteps.value = low ? 24 : (mob ? 28 : 44); U.uWxQ.value = mob ? (window.WIN_LITE === false ? 0.75 : 0.7) : 1.0;
     }
   } catch (e) { if (!WX.err) { WX.err = 1; console.warn('[wx]', e); } }
@@ -13365,7 +13364,7 @@ window.LUX = LUX;
 // =============================================================================
 // ===== RGS: RealisticGraphicsSystem (사용자 제공 three r170 모듈 → 이 게임의 three r128 이식판) ====
 // 하늘(FBM 구름 3겹·태양 원반·별·달) · 태양/달/환경광 · 시간/날씨 · 비 · 번개 · 대기 원근감(높이 안개)
-// · 하이브리드 그림자(PCSS 소프트 섀도 + SSRT 접촉 그림자) · SSAO · 언리얼 블룸 · ACES · 태양 글레어 · 바디캠 필터
+// · 하이브리드 그림자(PCSS 소프트 섀도 + SSRT 접촉 그림자) · SSAO · 언리얼 블룸 · ACES · 태양 글레어
 // 그래픽 품질 '리얼리스틱'에서만 동작하며, 오류가 나면 자동으로 '시네마틱'으로 되돌아간다.
 // 이식 메모(r170 → r128):
 //  - EffectComposer/SSAOPass/UnrealBloomPass/OutputPass 는 r128 에 내장되어 있지 않아 같은 알고리즘으로 직접 구현
@@ -13373,7 +13372,7 @@ window.LUX = LUX;
 //  - camera.far 를 올리지 않고(G-buffer 가 2600 고정) 하늘·구름·돔은 depth=far(xyww)로 그려 원거리 잘림 방지
 //  - r128 은 레거시 조명(×π)이라 조명 세기를 RGS.cfg.sunK/hemiK 로 보정, 출력에 sRGB 변환은 넣지 않음(게임 기존 색감 유지)
 // =============================================================================
-RGS.cfg = { sunK: 0.55, hemiK: 2.6, expoK: 1.3, skyLift: 0.8, ssao: true, ssaoRadius: 2.5, ssaoPower: 1.25, bloom: true, bodycam: true, glare: 0.6, soft: 1.6, rt: true };
+RGS.cfg = { sunK: 0.55, hemiK: 2.6, expoK: 1.3, skyLift: 0.8, ssao: true, ssaoRadius: 2.5, ssaoPower: 1.25, bloom: true, glare: 0.6, soft: 1.6, rt: true };
 try { const _s = JSON.parse(localStorage.getItem('rgsSettings') || 'null'); if (_s) for (const k in RGS.cfg) if (_s[k] !== undefined) RGS.cfg[k] = _s[k]; } catch (e) {}
 function rgsSave() { try { localStorage.setItem('rgsSettings', JSON.stringify(RGS.cfg)); } catch (e) {} }
 
@@ -13474,17 +13473,8 @@ function rgsMkSkyMat() {
 }
 function rgsMkSky() { const o = new THREE.Mesh(new THREE.SphereGeometry(1000, 48, 24), rgsMkSkyMat()); o.frustumCulled = false; o.renderOrder = -10; return o; }
 
-const RGS_BODYCAM_FS = `uniform sampler2D tDiffuse;uniform float uTime,uBarrel,uChroma,uGrain,uVig,uSat;uniform vec2 uRes;varying vec2 vUv;
- float h(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
- void main(){
-  vec2 c=(vUv-.5)/(1.+uBarrel*.25);float r2=dot(c,c);
-  vec2 d=c*(1.+uBarrel*r2);vec2 uv=.5+d;
-  vec2 o=c*r2*uChroma*6.;
-  vec3 col=vec3(texture2D(tDiffuse,uv+o).r,texture2D(tDiffuse,uv).g,texture2D(tDiffuse,uv-o).b);
-  float l=dot(col,vec3(.299,.587,.114));col=mix(vec3(l),col,uSat);
-  float n=h(vUv*uRes+floor(uTime*30.)*17.3)-.5;col+=n*uGrain*(1.2-l);
-  col*=1.-uVig*smoothstep(.35,1.,length(vUv-.5)*1.414);
-  gl_FragColor=vec4(col,1.);}`;
+const RGS_FINAL_FS = `uniform sampler2D tDiffuse;uniform float uSat;varying vec2 vUv;
+ void main(){vec3 col=texture2D(tDiffuse,vUv).rgb;float l=dot(col,vec3(.299,.587,.114));gl_FragColor=vec4(mix(vec3(l),col,uSat),1.);}`;
 
 /* ACES(r128 ACESFilmicToneMapping 과 동일) + 노출. 장면은 선형 HDR 로 렌더되고 여기서 한 번만 톤매핑한다 */
 const RGS_OUT_FS = `uniform sampler2D tDiffuse;uniform float uExp;varying vec2 vUv;
@@ -13813,7 +13803,6 @@ class RGSystem {
     this.hour = 12; this.weatherName = 'clear'; this.cur = Object.assign({}, RGS_WEATHER.clear); this.tgt = Object.assign({}, RGS_WEATHER.clear);
     this.wet = { value: 0 }; this.flash = 0; this.lamp = 0; this.sunDir = new THREE.Vector3(0, 1, 0); this.elev = 45; this.expo = 1;
     this._t = 0; this._lt = -1; this._next = 4; this._cloudOff = 0; this._v2 = new THREE.Vector2(); this._hide = [];
-    this.bodycam = { enabled: RGS.cfg.bodycam, barrel: 1, chroma: 1, grain: 1, vignette: 1, strength: 1 };
     this.W = 0; this.H = 0;
     this._buildSky(); this._buildLights(); this._buildClouds(); this._buildRain(rainCount); this._buildBolt(); this._buildPost();
     this.update(0);
@@ -13822,7 +13811,6 @@ class RGSystem {
   setTime(h) { this.hour = ((h % 24) + 24) % 24; }
   setWeather(name, intensity = 1) { this.weatherName = name; const w = RGS_WEATHER[name] || RGS_WEATHER.clear, c = RGS_WEATHER.clear; for (const k in w) this.tgt[k] = rgsLerp(c[k], w[k], intensity); }
   snap() { for (const k in this.tgt) this.cur[k] = this.tgt[k]; }
-  setBodycam(o) { Object.assign(this.bodycam, o); }
   setShadowParams(size, R) {
     this._sr = R; this.hybrid.setRange(R);
     if (size !== this.hybrid.lightSize) this.hybrid.setLightSize(size);
@@ -13931,10 +13919,10 @@ class RGSystem {
     this.blHP = mk(RGS_BL_HP, { tDiffuse: { value: null }, uThr: { value: 0.95 } });
     this.blBlur = [3, 5, 7, 9, 11].map(k => mk(RGS_BL_BLUR, { tDiffuse: { value: null }, uTex: { value: V2() }, uDir: { value: V2() } }, { KR: k }));
     this.blComp = mk(RGS_BL_COMP, { tBase: { value: null }, b1: { value: null }, b2: { value: null }, b3: { value: null }, b4: { value: null }, b5: { value: null }, uStr: { value: 0.25 }, uRad: { value: 0.6 } });
-    // 출력(ACES) / 글레어 / 바디캠
+    // 출력(ACES) / 글레어 / 최종 출력
     this.outMat = mk(RGS_OUT_FS, { tDiffuse: { value: null }, uExp: { value: 1 } });
     this.glareMat = mk(RGS_GLARE_FS, { tDiffuse: { value: null }, uSun: { value: new THREE.Vector2(0.5, 0.8) }, uAsp: { value: 1 }, uAmt: { value: 0 }, uTint: { value: new THREE.Color(1, 0.93, 0.8) } });
-    this.bcMat = mk(RGS_BODYCAM_FS, { tDiffuse: { value: null }, uTime: { value: 0 }, uBarrel: { value: 0.3 }, uChroma: { value: 0.006 }, uGrain: { value: 0.14 }, uVig: { value: 0.55 }, uSat: { value: 1 }, uRes: { value: new THREE.Vector2(1, 1) } });
+    this.finMat = mk(RGS_FINAL_FS, { tDiffuse: { value: null }, uSat: { value: 1 } });
     this.rtMs = this.rtA = this.rtB = this.ldr = this.compRT = this.glareRT = this.aoRT = null; this.bl = null;
   }
   /* 해상도 변경 시 렌더 타깃 재할당 */
@@ -13956,7 +13944,7 @@ class RGSystem {
     this.bright = new THREE.WebGLRenderTarget(aw, ah, hf);
     this.hybrid.setSize(W, H);
     this.W = W; this.H = H;
-    this.bcMat.uniforms.uRes.value.set(W, H); this.glareMat.uniforms.uAsp.value = W / H;
+    this.glareMat.uniforms.uAsp.value = W / H;
   }
   _pass(mat, target) { GFXB.quad.material = mat; this.renderer.setRenderTarget(target); this.renderer.render(GFXB.qScene, GFXB.qCam); }
   _strike() {
@@ -14029,8 +14017,7 @@ class RGSystem {
     // wetness (rises fast in rain, dries slowly)
     const wt = c.rain > 0.05 ? Math.min(1, c.rain * 1.3) : 0; this.wet.value += (wt - this.wet.value) * dt * (wt > this.wet.value ? 0.4 : 0.04);
     // post
-    const bc = this.bodycam, on = bc.enabled ? bc.strength : 0, pu = this.bcMat.uniforms;
-    pu.uTime.value = t; pu.uBarrel.value = 0.3 * bc.barrel * on; pu.uChroma.value = 0.006 * bc.chroma * on; pu.uGrain.value = 0.14 * bc.grain * on; pu.uVig.value = 0.55 * bc.vignette * on;
+    const pu = this.finMat.uniforms;
     pu.uSat.value = 1 - 0.5 * ov - rgsClamp(c.fog * 30) * 0.15;
     this.blStr = 0.14 + 0.4 * night + f * 0.9;
     // sun glare
@@ -14108,11 +14095,11 @@ class RGSystem {
     const cu = this.blComp.uniforms; cu.tBase.value = srcTex; for (let i = 0; i < 5; i++) cu['b' + (i + 1)].value = this.bl[i].v.texture; cu.uStr.value = this.blStr; cu.uRad.value = this.blRad;
     this._pass(this.blComp, dstRT);
   }
-  /* 게임 합성(반사·GI·모션블러) 결과 → 글레어 → 바디캠 → 화면 */
+  /* 게임 합성(반사·GI·모션블러) 결과 → 글레어 → 최종 출력 → 화면 */
   postFinal(srcRT) {
     let tex = srcRT.texture;
     if (this.glareMat.uniforms.uAmt.value > 0.002) { this.glareMat.uniforms.tDiffuse.value = tex; this._pass(this.glareMat, this.glareRT); tex = this.glareRT.texture; }
-    this.bcMat.uniforms.tDiffuse.value = tex; this._pass(this.bcMat, null);
+    this.finMat.uniforms.tDiffuse.value = tex; this._pass(this.finMat, null);
   }
   dispose() { for (const k of ['rtMs', 'rtA', 'rtB', 'ldr', 'compRT', 'glareRT', 'aoRT', 'bright']) if (this[k]) { this[k].dispose(); this[k] = null; } if (this.bl) { for (const t of this.bl) { t.h.dispose(); t.v.dispose(); } this.bl = null; } this.hybrid.dispose(); this.W = this.H = 0; }
 
@@ -14329,10 +14316,10 @@ function rgsSync() {
 }
 function rgsFrameUpdate() {
   const g = RGS.gfx, now = performance.now(), dt = RGS.last ? Math.min(0.1, (now - RGS.last) / 1000) : 0.016; RGS.last = now;
-  g.glareAmt = RGS.cfg.glare; g.hybrid.params.soft = RGS.cfg.soft; g.bodycam.enabled = !!RGS.cfg.bodycam;
+  g.glareAmt = RGS.cfg.glare; g.hybrid.params.soft = RGS.cfg.soft;
   g.setTime(LUX.time); g.update(dt); rgsSync();
 }
-/* 게임 합성 셰이더(SSR/RT 반사·GI·모션블러)는 유지하고, 하늘·그림자·AO·안개·블룸·글레어·바디캠이 겹치는 항목은 RGS 것을 사용 */
+/* 게임 합성 셰이더(SSR/RT 반사·GI·모션블러)는 유지하고, 하늘·그림자·AO·안개·블룸·글레어가 겹치는 항목은 RGS 것을 사용 */
 function rgsRenderFrame() {
   const g = RGS.gfx, sz = renderer.getDrawingBufferSize(new THREE.Vector2()), W = Math.max(4, sz.x | 0), H = Math.max(4, sz.y | 0);
   const ldr = g.renderScene();
@@ -14357,13 +14344,11 @@ function rgsWire() {
   const $ = (id) => document.getElementById(id); if (!$('rgs-exp')) return;
   const sync = () => {
     const C = RGS.cfg;
-    $('rgs-bodycam').textContent = '바디캠 필터(왜곡·색수차·그레인): ' + (C.bodycam ? 'ON' : 'OFF'); $('rgs-bodycam').classList.toggle('off', !C.bodycam);
     $('rgs-ssao').textContent = 'SSAO(모서리 음영): ' + (C.ssao ? 'ON' : 'OFF'); $('rgs-ssao').classList.toggle('off', !C.ssao);
     $('rgs-exp').value = C.expoK; $('rgs-exp-val').textContent = C.expoK.toFixed(2);
     $('rgs-glare').value = C.glare; $('rgs-glare-val').textContent = C.glare.toFixed(2);
     $('rgs-soft').value = C.soft; $('rgs-soft-val').textContent = C.soft.toFixed(1);
   };
-  $('rgs-bodycam').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); RGS.cfg.bodycam = !RGS.cfg.bodycam; rgsSave(); sync(); });
   $('rgs-ssao').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); RGS.cfg.ssao = !RGS.cfg.ssao; rgsSave(); sync(); });
   for (const [id, key] of [['rgs-exp', 'expoK'], ['rgs-glare', 'glare'], ['rgs-soft', 'soft']]) {
     $(id).addEventListener('input', () => { RGS.cfg[key] = +$(id).value; sync(); }); $(id).addEventListener('change', rgsSave);
