@@ -2552,7 +2552,7 @@ canvas { display: block; width: 100%; height: 100%; }
     <header class="st-brand">
       <h1 class="st-title"><span>Manhattan 1:1</span><span>Web-Swing</span></h1>
       <p class="st-sub">실제 크기의 맨해튼 위를 거미줄로 날아다니세요.</p>
-      <span id="game-version" class="st-ver">v35 · 웹 벽달리기 · 백플립</span>
+      <span id="game-version" class="st-ver">v37 · 웹 벽달리기 · 백플립</span>
     </header>
 
     <nav class="st-menu" aria-label="메인 메뉴">
@@ -6627,7 +6627,7 @@ function trfInit() {
   // 렌더러
   const vg = trfVehGeos(), pg = trfPedGeos(), K = lite ? 0.45 : ipad ? 0.65 : 1;
   const envMap = NR.mPr && NR.mPr.envMap || null;
-  TRF.matBody = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.12, envMap, envMapIntensity: 0.4 });
+  TRF.matBody = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.22, metalness: 0.55, envMap, envMapIntensity: 0.9 });   // 매끈한 도장(광택)
   TRF.matTrim = new THREE.MeshBasicMaterial({ vertexColors: true });
   TRF.matPed = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0 });
   const caps = [Math.ceil(240 * K), Math.ceil(30 * K), Math.ceil(40 * K)];
@@ -11059,8 +11059,9 @@ setInterval(() => {
     }
   } catch (e) { window.MEM_EVICT = false; console.warn('[MEM EVICT] 비활성', e); }
 }, 400);
+(function () { let c = 0, t0 = 0; window.addEventListener('touchstart', (e) => { const t = e.touches && e.touches[0]; if (!t || t.clientX > 90 || t.clientY < window.innerHeight - 90) return; const n = performance.now(); c = (n - t0 < 900) ? c + 1 : 1; t0 = n; if (c >= 3) { c = 0; const M = ['half', 'quarter', 'off', 'full'], i = M.indexOf(window.SHADOW_MODE || 'half'); window.SHADOW_MODE = M[(i + 1) % M.length]; } }, { passive: true }); })();   // 왼쪽 아래 3탭: 그림자 half → quarter → off → full
 // [해상도 1080p 이상] 폰 렌더 해상도 = 1920×1080(207만 픽셀) 상당(기본) 또는 기기 네이티브. 이보다 낮추지 않는다. 화면 오른쪽 위 모서리 3탭: 1080p ↔ 네이티브 전환
-window.MOBILE_PR_MODE = window.MOBILE_PR_MODE || '2.0';   // 기본 2.0(처음 화질). 오른쪽 위 3탭: 2.0 → 1080p → 네이티브 → 1.5
+window.MOBILE_PR_MODE = window.MOBILE_PR_MODE || '1.5';   // [v37] 기본 1.5(픽셀 수 약 44% 감소 → 렉 완화). 오른쪽 위 3탭: 2.0 → 1080p → 네이티브 → 1.5
 function gfxMobPR() { const dpr = window.devicePixelRatio || 1; if (window.MOBILE_PR_MODE === 'native') return dpr; if (window.MOBILE_PR_MODE === '2.0' || window.MOBILE_PR_MODE === '1.5' || window.MOBILE_PR_MODE === '1.0') return Math.min(dpr, parseFloat(window.MOBILE_PR_MODE)); return Math.min(dpr, Math.max(1, Math.sqrt(1920 * 1080 / Math.max(1, window.innerWidth * window.innerHeight)))); }
 (function () { let c = 0, t0 = 0; window.addEventListener('touchstart', (e) => { const t = e.touches && e.touches[0]; if (!t || t.clientX < window.innerWidth - 90 || t.clientY > 90) return; const n = performance.now(); c = (n - t0 < 900) ? c + 1 : 1; t0 = n;
   if (c >= 3) { c = 0; { const M = ['2.0', '1080', 'native', '1.5'], i = M.indexOf(window.MOBILE_PR_MODE); window.MOBILE_PR_MODE = M[(i + 1) % M.length]; } try { gfxSetPR(gfxMobPR()); } catch (_) {} } }, { passive: true }); })();
@@ -11076,7 +11077,7 @@ function __perfHudTick(now) {
     const fps = __perfFrames * 1000 / (now - __perfT); __perfFrames = 0; __perfT = now;
     let n = 0; scene.traverse(() => { n++; });
     const i = renderer.info, m = i.memory, r = i.render;
-    __perfEl.textContent = '[b7 evict mob' + (_FC_MOB ? '1' : '0') + '] fps ' + fps.toFixed(0) + '  PR ' + (GFX.pr || 0).toFixed(2) + '\ngeo ' + m.geometries + '  tex ' + m.textures + '  prog ' + (i.programs ? i.programs.length : '-') + '\ncalls ' + r.calls + '  tris ' + (r.triangles / 1000).toFixed(0) + 'k  cpu ' + (window.__cpuMs || 0).toFixed(1) + 'ms\nscene ' + n + '  cells ' + (NM.cellMeshes ? NM.cellMeshes.length : '-') + '  fc ' + (typeof FC !== 'undefined' && FC.cells ? FC.cells.size : '-') + '\ncars ' + (TRF.cars ? TRF.cars.length : '-') + '  peds ' + (TRF.peds ? TRF.peds.length : '-') + '  cols ' + (NM.cellDone ? NM.cellDone.size : '-') + '\nancCells ' + spatialAnchorGrid._m.size + '  colCells ' + spatialColliderGrid._m.size + '  freed gs ' + window.__evictStat.gs + ' anc ' + window.__evictStat.anc;
+    __perfEl.textContent = '[b9 shadow:' + (window.SHADOW_MODE || 'half') + ' mob' + (_FC_MOB ? '1' : '0') + '] fps ' + fps.toFixed(0) + '  PR ' + (GFX.pr || 0).toFixed(2) + '\ngeo ' + m.geometries + '  tex ' + m.textures + '  prog ' + (i.programs ? i.programs.length : '-') + '\ncalls ' + r.calls + '  tris ' + (r.triangles / 1000).toFixed(0) + 'k  cpu ' + (window.__cpuMs || 0).toFixed(1) + 'ms\nscene ' + n + '  cells ' + (NM.cellMeshes ? NM.cellMeshes.length : '-') + '  fc ' + (typeof FC !== 'undefined' && FC.cells ? FC.cells.size : '-') + '\ncars ' + (TRF.cars ? TRF.cars.length : '-') + '  peds ' + (TRF.peds ? TRF.peds.length : '-') + '  cols ' + (NM.cellDone ? NM.cellDone.size : '-') + '\nancCells ' + spatialAnchorGrid._m.size + '  colCells ' + spatialColliderGrid._m.size + '  freed gs ' + window.__evictStat.gs + ' anc ' + window.__evictStat.anc;
   } catch (e) { __perfEl = null; window.__perfOff = true; }
 }
 function animate() {
@@ -11084,7 +11085,15 @@ function animate() {
   const now = performance.now();
   if (!window.__perfOff) __perfHudTick(now);
   // [그림자 패스 절반] 폰: 태양 그림자맵을 2프레임에 1번만 다시 그림(건물은 정적이라 티가 거의 없고, 드로우콜·삼각형이 크게 줄어듦). 콘솔: SHADOW_HALF = false 로 해제
-  if (window.SHADOW_HALF !== false && window.matchMedia && window.matchMedia('(pointer:coarse)').matches) { window.__shF = (window.__shF || 0) + 1; renderer.shadowMap.autoUpdate = (window.__shF & 1) === 0; }
+  if (window.matchMedia && window.matchMedia('(pointer:coarse)').matches) {
+    const sm = window.SHADOW_MODE || (window.SHADOW_HALF === false ? 'full' : 'half');   // full/half/quarter/off — 화면 왼쪽 아래 모서리 3탭으로 순환
+    window.__shF = (window.__shF || 0) + 1;
+    if (sm === 'off') { renderer.shadowMap.autoUpdate = false; if (sunLight && sunLight.castShadow) { sunLight.castShadow = false; window.__shOffApplied = 1; } }
+    else {
+      if (window.__shOffApplied && sunLight) { sunLight.castShadow = true; window.__shOffApplied = 0; renderer.shadowMap.needsUpdate = true; }
+      renderer.shadowMap.autoUpdate = sm === 'full' ? true : (window.__shF % (sm === 'quarter' ? 4 : 2)) === 0;
+    }
+  }
   try { if (renderer.info.autoReset) renderer.info.autoReset = false; renderer.info.reset(); } catch (e) {}   // 한 프레임 전체(모든 패스) 드로우콜·삼각형 누적 → 다음 HUD 갱신 때 표시
   const __c0 = performance.now(); Promise.resolve().then(() => { window.__cpuMs = (window.__cpuMs || 0) * 0.9 + (performance.now() - __c0) * 0.1; });
   if (window.FPS_CAP > 0) {
@@ -15567,6 +15576,7 @@ class RealisticCityEnvironment {
     if (P.bloom) {
       const b = this.passes.bloom = new THREE.UnrealBloomPass(new THREE.Vector2(W, H), o.bloom.strength, o.bloom.radius, o.bloom.threshold);
       if (this.hdr) for (const t of [b.renderTargetBright].concat(b.renderTargetsHorizontal, b.renderTargetsVertical)) t.texture.type = THREE.HalfFloatType;
+      if (typeof GFX_MOBILE !== 'undefined' && GFX_MOBILE) { const _bs = b.setSize.bind(b); b.setSize = function (w, h) { _bs(Math.max(2, w >> 1), Math.max(2, h >> 1)); }; }   // [v37] 폰: 블룸 연산 해상도 절반(기본의 1/4 해상도에서 블러) → 블룸 GPU 비용 약 1/4
       c.addPass(b);
     }
     this.passes.grade = new THREE.ShaderPass(new THREE.ShaderMaterial({ uniforms: { tDiffuse: { value: null }, uExposure: { value: 1 }, uVig: { value: o.grade.vignette }, uGrain: { value: o.grade.grain }, uCA: { value: o.grade.chromatic },
