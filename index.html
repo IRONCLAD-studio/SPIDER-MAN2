@@ -2552,7 +2552,7 @@ canvas { display: block; width: 100%; height: 100%; }
     <header class="st-brand">
       <h1 class="st-title"><span>Manhattan 1:1</span><span>Web-Swing</span></h1>
       <p class="st-sub">실제 크기의 맨해튼 위를 거미줄로 날아다니세요.</p>
-      <span id="game-version" class="st-ver">v41 · 웹 벽달리기 · 백플립</span>
+      <span id="game-version" class="st-ver">v44 · 웹 벽달리기 · 백플립</span>
     </header>
 
     <nav class="st-menu" aria-label="메인 메뉴">
@@ -4868,8 +4868,12 @@ function nmFrame(dt) {
   NM.camT += dt; if (NM.camT < 0.3) return; NM.camT = 0;
   ldmTick();
   const cx = camera.position.x, cz = camera.position.z, R = (GFXU.chunk || 2300) + 250;
-  for (const c of NM.cellMeshes) c.mesh.visible = Math.hypot(c.x - cx, c.z - cz) < (c.r || R) + 300;
-  if (window.__winFar) window.__winFar.value = Math.min(2600, Math.max(250, gfxEffDetail() * 1.0));
+  const __rm = window.__perfRadMul || 1, __hd = window.__perfHide || '';   // [v44] 측정 패널용(평소엔 영향 없음)
+  for (const c of NM.cellMeshes) {
+    const nmn = c.mesh.name || '', isB = nmn.indexOf('OpenStreetMap_Manhattan_Buildings_') === 0, isG = nmn === 'NM_Ground';
+    c.mesh.visible = !((__hd && isB) || (window.__perfHideGnd && isG) || (window.__perfHideRd && !isB && !isG)) && Math.hypot(c.x - cx, c.z - cz) < (c.r || R * (isB ? __rm : 1)) + 300;
+  }
+  if (window.__winFar) window.__winFar.value = window.__perfNoDetail ? 1 : Math.min(2600, Math.max(250, gfxEffDetail() * 1.0));
   if (!NMQ.err) { nmQueueScan(); return; }
   const gx = Math.floor(player.pos.x / SPATIAL_CELL), gz = Math.floor(player.pos.z / SPATIAL_CELL);
   for (let a = -3; a <= 3; a++) for (let b = -3; b <= 3; b++) nmEnsureCell((gx + a) + ',' + (gz + b));
@@ -9624,7 +9628,7 @@ function gfxUserSave() { try { localStorage.setItem('gfxUser2', JSON.stringify(G
 function gfxEffDetail() { const P = GFX_PRESETS[GFX.quality] || {}; return GFXU.detail != null ? GFXU.detail : (GFX_MOBILE ? 520 : (P.loadR || 700)); }
 function gfxApplyUser() {
   NYC_LOAD_R = gfxEffDetail(); NYC_UNLOAD_R = NYC_LOAD_R + 250;
-  if (window.__winFar) window.__winFar.value = Math.min(2600, Math.max(250, gfxEffDetail()));   // v8: 즉시 반영
+  if (window.__winFar) window.__winFar.value = window.__perfNoDetail ? 1 : Math.min(2600, Math.max(250, gfxEffDetail()));   // v8: 즉시 반영
   NYC_CHUNK_SCALE = GFXU.chunk / 2300;
 }
 function gfxShadowParams() {
@@ -10688,7 +10692,7 @@ function propsUpdate(dt) {
 }
 
 // [FPS CAP] 프레임 60 고정: 120/144Hz 모니터에서도 60fps 로 제한(GPU·CPU 부하 절반 이하, 프레임 간격 균일). 콘솔: FPS_CAP = 0 → 해제, 30 등 변경 가능
-window.FPS_CAP = (window.matchMedia && window.matchMedia('(pointer:coarse)').matches) ? 30 : 60; let __capLast = 0;   // 폰 30fps 목표
+window.FPS_CAP = (window.matchMedia && window.matchMedia('(pointer:coarse)').matches) ? 30 : 60; let __capLast = 0, __capNext = 0;   // 폰 30fps 목표
 // [PERF HUD] 주소 끝에 ?perf=1 을 붙이면 좌상단에 fps·해상도·지오메트리/텍스처/프로그램 수·장면 오브젝트 수 표시 → 시간이 지날수록 숫자가 계속 늘어나는 항목이 누수 원인
 let __perfEl = null, __perfAcc = 0, __perfFrames = 0, __perfT = 0;
 // [MEM EVICT] 지나간 구역의 건물별 캐시(그림자 삼각형 _gs, 웹 부착점 앵커)는 해제 코드가 없어 탐험할수록 수백 MB 로 누적 → 모바일 메모리 압박·GC 끊김.
@@ -10720,6 +10724,88 @@ function gfxMobPR() { const dpr = window.devicePixelRatio || 1; if (window.MOBIL
   if (c >= 3) { c = 0; { const M = ['2.0', '1080', 'native', '1.5'], i = M.indexOf(window.MOBILE_PR_MODE); window.MOBILE_PR_MODE = M[(i + 1) % M.length]; } try { gfxSetPR(gfxMobPR()); } catch (_) {} } }, { passive: true }); })();
 window.PERF_HUD = true;   // 기본 표시. 화면 왼쪽 위 모서리를 빠르게 3번 탭하면 켜고 끔 (콘솔: PERF_HUD = false)
 (function () { let c = 0, t0 = 0; window.addEventListener('touchstart', (e) => { const t = e.touches && e.touches[0]; if (!t || t.clientX > 90 || t.clientY > 90) return; const n = performance.now(); c = (n - t0 < 900) ? c + 1 : 1; t0 = n; if (c >= 3) { c = 0; window.PERF_HUD = !window.PERF_HUD; } }, { passive: true }); })();
+// [PERF PANEL v44] 렉 원인 분리 패널 — 항목을 하나씩 끄고 fps 변화를 본다. 화면 왼쪽 위 HUD 아래 '측정' 버튼 → 펼치기. '자동측정'은 항목별 프레임 시간을 재서 표로 보여 준다.
+(function () {
+  if (window.__perfPanelInit) return; window.__perfPanelInit = true;
+  const orig = {}, state = {}, btn = {};
+  const LABEL = { bld: '건물 숨김', rad: '건물 반경 1/3', det: '외벽 디테일 끔', rd: '도로·지물 숨김', gnd: '지면 숨김', trf: '차량·보행자 숨김', blm: '블룸 끔', shd: '그림자 끔', pr: '해상도 1.0', rce: 'RCE 끔(비교용)' };
+  const ACT = {
+    frz: function (on) { window.__perfFreeze = on; },
+    bld: function (on) { window.__perfHide = on ? 'OpenStreetMap_Manhattan_Buildings_' : ''; },
+    rad: function (on) { window.__perfRadMul = on ? 0.33 : 1; },
+    det: function (on) { window.__perfNoDetail = on; if (window.__winFar) window.__winFar.value = on ? 1 : Math.min(2600, Math.max(250, gfxEffDetail())); },
+    rd: function (on) { window.__perfHideRd = on; },
+    gnd: function (on) { window.__perfHideGnd = on; },
+    trf: function (on) { scene.traverse(function (o) { if (o.name && o.name.indexOf('TRF_') === 0) o.visible = !on; }); },
+    blm: function (on) { const r = window.RCE; if (!r || !r.opt || !r.opt.post) return; if (on) { orig.bloom = r.opt.post.bloom; r.setEffect('bloom', false); } else r.setEffect('bloom', orig.bloom !== false); },
+    shd: function (on) { if (on) { orig.shadow = window.SHADOW_MODE; window.SHADOW_MODE = 'off'; } else window.SHADOW_MODE = orig.shadow; },
+    pr: function (on) { if (on) { orig.pr = window.MOBILE_PR_MODE; window.MOBILE_PR_MODE = '1.0'; } else window.MOBILE_PR_MODE = orig.pr || '1.5'; try { gfxSetPR(gfxMobPR()); } catch (_) {} },
+    rce: function (on) {
+      const r = window.RCE, b = document.getElementById('rce-on'); if (!r || !b) return;
+      if (on === !!r.active) b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }));   // 설정창의 'RCE' 버튼과 같은 경로로 전환
+    }
+  };
+  const KEYS = ['bld', 'rad', 'det', 'rd', 'gnd', 'trf', 'blm', 'shd', 'pr', 'rce'];
+  let box, res, running = false;
+  function paint(k) { const b = btn[k]; if (!b) return; const on = !!state[k]; b.style.background = on ? '#c0392b' : 'rgba(0,0,0,.62)'; b.textContent = (k === 'frz' ? '정지' : LABEL[k]) + (on ? ' ✔' : ''); }
+  function setSw(k, on) { state[k] = !!on; try { ACT[k](!!on); } catch (e) { console.warn('[perf] ' + k, e); } paint(k); }
+  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  function measure(ms) {   // rAF 간격 평균(ms/프레임)
+    return new Promise(function (resolve) {
+      let n = 0, t0 = 0;
+      (function f(t) { if (!t0) t0 = t; else n++; if (t - t0 >= ms) resolve(n ? (t - t0) / n : 0); else requestAnimationFrame(f); })(performance.now());
+    });
+  }
+  async function runAuto() {
+    if (running) return; running = true;
+    const prevCap = window.FPS_CAP; const rows = [];
+    try {
+      res.textContent = '측정 중… 화면을 건드리지 마세요 (약 50초)';
+      window.FPS_CAP = 0; for (const k of KEYS) if (state[k]) setSw(k, false); setSw('frz', true);
+      await sleep(800);
+      const base = await measure(2500); rows.push(['기준', base, 0]);
+      for (const k of KEYS) {
+        const slow = (k === 'rce' || k === 'pr');
+        res.textContent = '측정 중… ' + LABEL[k];
+        setSw(k, true); await sleep(slow ? 1800 : 800);
+        const ms = await measure(2500);
+        setSw(k, false); await sleep(slow ? 1800 : 300);
+        rows.push([LABEL[k], ms, ms - base]);
+      }
+      await sleep(500); const b2 = await measure(2000);
+      const body = rows.slice(1).sort(function (a, b) { return a[2] - b[2]; });
+      let t = '프레임 시간(ms) — 낮을수록 빠름\n기준  ' + base.toFixed(1) + 'ms (' + (1000 / base).toFixed(0) + 'fps)\n';
+      for (const r of body) t += r[0] + '  ' + r[1].toFixed(1) + 'ms (' + (r[2] >= 0 ? '+' : '') + r[2].toFixed(1) + ')\n';
+      t += '기준(재측정) ' + b2.toFixed(1) + 'ms ← 기준과 크게 다르면 측정이 흔들린 것\n※ (−)가 클수록 그 항목이 비싸다';
+      res.textContent = t; window.__perfResults = rows;
+    } catch (e) { res.textContent = '측정 실패: ' + e; console.warn('[perf]', e); }
+    finally { window.FPS_CAP = prevCap; for (const k of KEYS) if (state[k]) setSw(k, false); setSw('frz', false); running = false; }
+  }
+  function build() {
+    if (box || !document.body) return;
+    box = document.createElement('div');
+    box.style.cssText = 'position:fixed;left:6px;top:118px;z-index:99998;font:11px/1.3 -apple-system,sans-serif;color:#fff;max-width:250px;display:none;';
+    const head = document.createElement('div');
+    const tog = document.createElement('button');
+    const mk = function (txt) { const b = document.createElement('button'); b.textContent = txt; b.style.cssText = 'margin:2px;padding:5px 7px;font:inherit;color:#fff;background:rgba(0,0,0,.62);border:1px solid rgba(255,255,255,.35);border-radius:6px;'; return b; };
+    const body = document.createElement('div'); body.style.display = 'none';
+    tog.textContent = '측정 ▶'; tog.style.cssText = 'padding:4px 8px;font:inherit;color:#fff;background:rgba(0,0,0,.62);border:1px solid rgba(255,255,255,.35);border-radius:6px;';
+    head.appendChild(tog); box.appendChild(head); box.appendChild(body);
+    btn.frz = mk('정지'); body.appendChild(btn.frz);
+    for (const k of KEYS) { btn[k] = mk(LABEL[k]); body.appendChild(btn[k]); }
+    const auto = mk('자동측정'); auto.style.background = '#1e7e34'; body.appendChild(auto);
+    res = document.createElement('pre'); res.style.cssText = 'margin:4px 2px;padding:5px 6px;font:10px/1.35 monospace;background:rgba(0,0,0,.7);border-radius:6px;white-space:pre-wrap;max-width:240px;'; res.textContent = '스위치를 켜고(빨강) fps 변화를 보세요.\n[정지] 켜면 위치가 고정되어 비교가 정확해집니다.'; body.appendChild(res);
+    const stop = function (e) { e.stopPropagation(); };
+    for (const ev of ['touchstart', 'touchmove', 'touchend', 'pointerdown', 'mousedown']) box.addEventListener(ev, stop, { passive: true });
+    tog.addEventListener('click', function () { const open = body.style.display === 'none'; body.style.display = open ? '' : 'none'; tog.textContent = open ? '측정 ▼' : '측정 ▶'; });
+    btn.frz.addEventListener('click', function () { setSw('frz', !state.frz); });
+    for (const k of KEYS) (function (kk) { btn[kk].addEventListener('click', function () { setSw(kk, !state[kk]); }); })(k);
+    auto.addEventListener('click', runAuto);
+    document.body.appendChild(box);
+  }
+  function sync() { try { build(); if (box) box.style.display = (window.PERF_HUD && typeof isGameStarted !== 'undefined' && isGameStarted) ? '' : 'none'; } catch (e) {} }
+  setInterval(sync, 700);
+})();
 function __perfHudTick(now) {
   try {
     if (!window.PERF_HUD) { if (__perfEl) __perfEl.style.display = 'none'; return; }
@@ -10733,9 +10819,10 @@ function __perfHudTick(now) {
     __perfEl.textContent = '[b9 shadow:' + (window.SHADOW_MODE || 'half') + ' mob' + (_FC_MOB ? '1' : '0') + '] fps ' + fps.toFixed(0) + '  PR ' + (GFX.pr || 0).toFixed(2) + '\ngeo ' + m.geometries + '  tex ' + m.textures + '  prog ' + (i.programs ? i.programs.length : '-') + '\ncalls ' + r.calls + '  tris ' + (r.triangles / 1000).toFixed(0) + 'k  cpu ' + (window.__cpuMs || 0).toFixed(1) + 'ms\nscene ' + n + '  cells ' + (NM.cellMeshes ? NM.cellMeshes.length : '-') + '  fc ' + (typeof FC !== 'undefined' && FC.cells ? FC.cells.size : '-') + '\ncars ' + (TRF.cars ? TRF.cars.length : '-') + '  peds ' + (TRF.peds ? TRF.peds.length : '-') + '  cols ' + (NM.cellDone ? NM.cellDone.size : '-') + '\nancCells ' + spatialAnchorGrid._m.size + '  colCells ' + spatialColliderGrid._m.size + '  freed gs ' + window.__evictStat.gs + ' anc ' + window.__evictStat.anc;
   } catch (e) { __perfEl = null; window.__perfOff = true; }
 }
-function animate() {
+function animate(ts) {
   requestAnimationFrame(animate);
-  const now = performance.now();
+  // [v42] 시간 기준을 rAF 타임스탬프(화면 갱신 시각에 정렬됨)로 쓴다. 콜백 안에서 performance.now() 를 읽으면 JS 지연만큼 dt 가 들쭉날쭉해져 물리·카메라가 떨림
+  const now = (typeof ts === 'number' && ts > 0) ? ts : performance.now();
   if (!window.__perfOff) __perfHudTick(now);
   // [그림자 패스 절반] 폰: 태양 그림자맵을 2프레임에 1번만 다시 그림(건물은 정적이라 티가 거의 없고, 드로우콜·삼각형이 크게 줄어듦). 콘솔: SHADOW_HALF = false 로 해제
   if (window.matchMedia && window.matchMedia('(pointer:coarse)').matches) {
@@ -10750,17 +10837,21 @@ function animate() {
   try { if (renderer.info.autoReset) renderer.info.autoReset = false; renderer.info.reset(); } catch (e) {}   // 한 프레임 전체(모든 패스) 드로우콜·삼각형 누적 → 다음 HUD 갱신 때 표시
   const __c0 = performance.now(); Promise.resolve().then(() => { window.__cpuMs = (window.__cpuMs || 0) * 0.9 + (performance.now() - __c0) * 0.1; });
   if (window.FPS_CAP > 0) {
-    const step = 1000 / window.FPS_CAP, el = now - __capLast;
-    if (el < step - 0.75) return;                       // 아직 다음 프레임 시각이 아님 → 렌더/물리 모두 건너뜀
-    __capLast = (el > step * 3) ? now : now - (el % step);   // 드리프트 보정(긴 정지 후엔 리셋)
+    // [v42] 목표 시각을 step 씩 누적해 화면 갱신(vsync) 격자에 맞춘다. 120Hz 화면에서 60fps 로 제한해도 정확히 2틱마다 1프레임
+    //   (이전 방식은 허용오차 안에서 실행되면 기준 시각이 갱신되지 않아, 다음 틱(8ms 뒤)에 또 실행되어 프레임 간격이 8ms/25ms 로 번갈아 나왔음)
+    const step = 1000 / window.FPS_CAP;
+    if (!(__capNext > 0)) __capNext = now;
+    if (now < __capNext - 1.5) return;                  // 아직 다음 프레임 시각이 아님 → 렌더/물리 모두 건너뜀
+    __capNext += step;
+    if (now > __capNext + step) __capNext = now + step;   // 오래 멈췄다 돌아오거나 cap 보다 느릴 땐 리셋
   }
-  const dtRaw = Math.min(0.1, (now - lastTime) / 1000);   // [REAL-G] 저프레임에서도 물리 시간이 실시간과 일치하도록 0.1s까지 허용
+  const dtRaw = Math.min(0.1, Math.max(0.001, (now - lastTime) / 1000));   // [REAL-G] 저프레임에서도 물리 시간이 실시간과 일치하도록 0.1s까지 허용
   const dt = Math.min(0.05, dtRaw);
   lastTime = now;
 
   GROUND_Y = nmGroundAt(player.pos.x, player.pos.z);
   if (!isSwinging) evaluateWebTargets(); // 스윙 중에는 새 타겟이 필요 없으므로 탐색 생략
-  if (isGameStarted && !mapOpen && !isSpectator) {   // [REAL-G] 물리 서브스텝: 한 스텝 ≤ 1/30s (프레임이 느려도 낙하가 슬로모션처럼 보이지 않음)
+  if (isGameStarted && !mapOpen && !isSpectator && !window.__perfFreeze) {   // [REAL-G] 물리 서브스텝: 한 스텝 ≤ 1/30s (프레임이 느려도 낙하가 슬로모션처럼 보이지 않음)
     const nSteps = Math.min(2, Math.max(1, Math.ceil(dtRaw / (1 / 30)))), h = dtRaw / nSteps;
     for (let si = 0; si < nSteps; si++) updatePhysics(h);
   }
@@ -14912,7 +15003,7 @@ class RealisticCityEnvironment {
     this._W = 0; this._H = 0; this._envT = -99; this._envKey = ''; this._prev = null;
     // 모든 패치된 셰이더가 공유하는 uniform 객체(값이 바뀌면 전부 즉시 반영)
     this.U = {
-      uRceOn: { value: 0 }, uRceDetail: { value: 1 }, uRceEnvK: { value: 1 }, uRceTile: { value: 1 / this.opt.tileMeters },
+      uRceOn: { value: 0 }, uRceDetail: { value: 1 }, uRceStain: { value: 0.35 }, uRceEnvK: { value: 1 }, uRceTile: { value: 1 / this.opt.tileMeters },
       uRceTileM: { value: this.opt.tileMeters }, uRceFacadeTiles: { value: new THREE.Vector2(this.opt.facadeCols, this.opt.facadeRows) },
       uRceWet: { value: 0 }, uRcePud: { value: 0 }, uRceRain: { value: 0 }, uRceTime: { value: 0 }, uRceSSR: { value: 0 }, uRceGroundY: { value: 0 },
       tRceD: { value: null }, tRceR: { value: null }, tRceH: { value: null }, tRceE: { value: null }, tRceFD: { value: null }, tRceFE: { value: null },
@@ -15133,7 +15224,7 @@ class RealisticCityEnvironment {
   /** 게임의 건물 셰이더(onBeforeCompile 의 shader 인자)에 절차 텍스처 계층을 덧씌운다. 지오메트리/UV/데이터는 건드리지 않는다. */
   patchBuildingShader(sh) {
     if (!sh || !sh.fragmentShader || sh.__rce) return sh; sh.__rce = true;
-    for (const k of ['uRceOn', 'uRceDetail', 'uRceEnvK', 'uRceTile', 'uRceTileM', 'uRceFacadeTiles', 'uRceWet', 'uRceTime', 'tRceD', 'tRceR', 'tRceH', 'tRceE', 'tRceFD', 'tRceFE', 'tRceEnv']) sh.uniforms[k] = this.U[k];
+    for (const k of ['uRceOn', 'uRceDetail', 'uRceStain', 'uRceEnvK', 'uRceTile', 'uRceTileM', 'uRceFacadeTiles', 'uRceWet', 'uRceTime', 'tRceD', 'tRceR', 'tRceH', 'tRceE', 'tRceFD', 'tRceFE', 'tRceEnv']) sh.uniforms[k] = this.U[k];
     let f = sh.fragmentShader, miss = [];
     const rep = (a, b) => { if (f.indexOf(a) < 0) { miss.push(a.slice(0, 48)); return; } f = f.replace(a, () => b); };
     rep('uniform float uGlassR;', GLSL_BLD.decl);
@@ -15385,7 +15476,7 @@ class RceSSRPass extends THREE.ShaderPass {
 /* ---- 건물 셰이더 패치 GLSL (게임의 NM_WALL 변수명 사용: u,y,yy,col,rough,emi,gls,gDN,T3,wn,vv,cdist,seed,pFam,gBrick,gStone,uvW,cellId,lc,lit,pBW,pFH,gWC,gGC) ---- */
 const GLSL_BLD = {};
 GLSL_BLD.decl = `uniform float uGlassR;
-uniform float uRceOn, uRceDetail, uRceEnvK, uRceTile, uRceTileM; uniform vec2 uRceFacadeTiles;
+uniform float uRceOn, uRceDetail, uRceStain, uRceEnvK, uRceTile, uRceTileM; uniform vec2 uRceFacadeTiles;
 #define RCE_DS (uRceOn > 0.5 ? clamp(uWinFar / 455.0, 0.7, 4.5) : 1.0)
 #define RCE_DI (uRceOn > 0.5 ? clamp(uWinFar / 455.0, 0.7, 2.2) : 1.0)
 #ifndef GBUF
@@ -15413,7 +15504,8 @@ if (uRceOn > 0.5) {
   float k = dK * sM * uRceDetail * (pFam < 0.5 ? 0.25 : 1.0);   // v18: 통유리 멀리언의 검은 얼룩 완화
   float dv = dot(dT.rgb, mw), rv = dot(rT.rgb, mw), h0 = dot(h0v.rgb, mw), hx = dot(hxv.rgb, mw), hy = dot(hyv.rgb, mw);
   float wetW = uRceWet * sM;
-  col *= mix(1.0, clamp(dv * 2.0, 0.40, 1.7), k);
+  // [v43] 벽면 얼룩/기공/알갱이의 명암 진폭을 uRceStain(0=없음, 1=이전 값)으로 줄인다. 이전: dv*2 를 0.40~1.7 로 그대로 곱해 얼룩이 과했음. 콘솔: RCE.U.uRceStain.value = 0.2
+  col *= mix(1.0, clamp(1.0 + (dv * 2.0 - 1.0) * uRceStain, 0.70, 1.30), k);
   col *= mix(1.0, 0.74 - 0.1 * (1.0 - smoothstep(0.0, 4.0, y)), wetW * dK);
   rough = mix(rough, clamp(rough * (0.62 + 0.76 * rv), 0.04, 1.0), k);
   rough *= mix(1.0, 0.62, wetW * dK);
@@ -15424,7 +15516,7 @@ if (uRceOn > 0.5) {
   vec4 dTr = texture2D(tRceD, rp + vec2(0.0, uRceTime * 0.012 * uRceWet));
   float dirt = mix(dT.a, max(dT.a, dTr.a), uRceWet);
   float dKg = glM * dK * (pFam < 0.5 ? 0.2 : 1.0);   // v18: 통유리 얼룩/물때 텍스처 완화
-  col = mix(col, col * 0.55 + vec3(0.03, 0.03, 0.025), dKg * dirt * 0.5);
+  col = mix(col, col * 0.55 + vec3(0.03, 0.03, 0.025), dKg * dirt * 0.5 * min(1.0, uRceStain * 2.0));   // [v43] 유리 물때도 같은 계수로 완화
   rough = mix(rough, 0.55, dKg * dirt * 0.8);
   float ghx = texture2D(tRceH, rp + vec2(eT, 0.0)).a, ghy = texture2D(tRceH, rp + vec2(0.0, eT)).a, gh0 = h0v.a;
   vec2 gg = vec2(ghx - gh0, ghy - gh0) / (eT * uRceTileM) * 0.0011 * (0.25 + 2.2 * uRceWet);
